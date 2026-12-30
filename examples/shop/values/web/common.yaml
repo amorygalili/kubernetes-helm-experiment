@@ -1,0 +1,10 @@
+# Shared by every environment
+image:
+  repository: nginxinc/nginx-unprivileged
+  tag: "1.27"   # bump with care
+
+env:
+  - name: LOG_LEVEL
+    value: info
+  - name: FEATURE_REVIEWS
+    value: "true"

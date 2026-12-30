@@ -1,0 +1,5 @@
+replicaCount: 3
+
+resources:
+  limits:
+    memory: 512Mi

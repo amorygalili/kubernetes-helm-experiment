@@ -1,0 +1,42 @@
+# Example shop. One helmfile, two environments.
+environments:
+  default:
+    values:
+      - domain: shop.localhost
+  production:
+    values:
+      - domain: shop.example.com
+---
+repositories:
+  - name: podinfo
+    url: https://stefanprodan.github.io/podinfo
+
+helmDefaults:
+  wait: true
+
+releases:
+  # Customer-facing website
+  - name: web
+    namespace: shop
+    chart: ./charts/web
+    values:
+      - values/web/common.yaml
+      - values/web/{{ .Environment.Name }}.yaml
+      - ingress:
+          host: {{ .Values.domain }}
+
+  - name: status-page
+    namespace: shop
+    chart: podinfo/podinfo
+    version: 6.7.1   # pinned on purpose
+    values:
+      - values/status-page.yaml
+
+{{- if eq .Environment.Name "production" }}
+  - name: web-canary
+    namespace: shop
+    chart: ./charts/web
+    values:
+      - values/web/common.yaml
+      - replicaCount: 1
+{{- end }}

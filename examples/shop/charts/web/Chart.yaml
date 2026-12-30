@@ -1,0 +1,4 @@
+apiVersion: v2
+name: web
+description: The shop website
+version: 1.0.0

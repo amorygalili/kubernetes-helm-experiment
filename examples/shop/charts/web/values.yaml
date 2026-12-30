@@ -1,0 +1,29 @@
+# -- How many copies of the website run at once
+replicaCount: 1
+
+image:
+  # -- Where the image is stored
+  repository: nginx
+  # -- Version to run
+  tag: latest
+  pullPolicy: IfNotPresent
+
+# -- Environment variables given to the website
+env: []
+
+service:
+  # -- Port the website listens on
+  port: 8080
+
+ingress:
+  # -- Make the website reachable from outside the cluster
+  enabled: true
+  # -- Web address
+  host: ""
+
+resources:
+  limits:
+    # -- The most memory each copy may use
+    memory: 256Mi
+
+nodeSelector: {}

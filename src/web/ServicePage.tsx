@@ -1,17 +1,23 @@
+import { Alert, Box, Button, InputAdornment, MenuItem, Paper, Stack, Switch, Tab, Tabs, TextField, Typography } from '@mui/material';
 import { useState } from 'react';
 import { post } from './api.ts';
 import type { Field, ReleaseView } from './api.ts';
 import type { Ctx } from './App.tsx';
 import { FileBrowser } from './FileBrowser.tsx';
-import { AddSetting, FieldRow, humanize, TextInput } from './fields.tsx';
+import { AddSetting, FieldRow, humanize, Row, TextInput } from './fields.tsx';
 import type { FieldActions } from './fields.tsx';
+import { SearchIcon } from './theme.tsx';
 
 const COMMON = [/^replica(s|Count)$/i, /^image\.(repository|tag)$/i, /^image$/i, /^(service\.)?port$/i, /^ingress\.(enabled|host|hostname|hosts)$/i, /^env$/i, /^(extraEnv|extraEnvVars|environment)$/i, /^persistence\.(enabled|size)$/i, /^resources\.(requests|limits)\.(cpu|memory)$/i];
 
 const leaves = (fields: Field[]): Field[] => fields.flatMap((f) => (f.children?.length ? leaves(f.children) : [f]));
 
+function Section({ title, children }: { title?: string; children: React.ReactNode }) {
+  return <Paper component="section" sx={{ p: { xs: 2, sm: 3 } }}>{title && <Typography variant="h2" sx={{ mb: 1 }}>{title}</Typography>}{children}</Paper>;
+}
+
 export function ServicePage({ view, ...ctx }: Ctx & { view: ReleaseView }) {
-  const { env, act, go } = ctx;
+  const { env, act, go, confirm } = ctx;
   const { release: r, fields } = view;
   const [tab, setTab] = useState<'settings' | 'files'>('settings');
   const [query, setQuery] = useState('');
@@ -33,73 +39,70 @@ export function ServicePage({ view, ...ctx }: Ctx & { view: ReleaseView }) {
   const chosen = target === 'auto' ? undefined : r.layers[target];
   const meta = (key: string, value: unknown) => act(() => post('meta', { id: r.id, env, key, value }));
 
+  const removeService = async () => {
+    const yes = await confirm({ title: `Remove ${r.name}?`, text: `Its entry will be deleted from ${r.file}. You can still discard this before saving.`, action: 'Remove' });
+    if (yes && await act(() => post('release/remove', { id: r.id, env }), `${r.name} removed from the draft.`)) go({ at: 'home' });
+  };
+
   return (
-    <>
-      <div className="title">
-        <h1>{r.name}</h1>
-        <p className="muted">{r.chartKind === 'local' ? `Local chart ${r.chartPath ?? r.chart}` : `Chart ${r.chart}`}, listed in {r.file}</p>
-      </div>
-      {r.notes.map((n) => <p className="warn" key={n}>{n}</p>)}
-      <div className="tabs" role="tablist">
-        <button role="tab" aria-selected={tab === 'settings'} onClick={() => setTab('settings')}>Settings</button>
-        <button role="tab" aria-selected={tab === 'files'} onClick={() => setTab('files')}>Files</button>
-      </div>
+    <Stack spacing={2}>
+      <Box>
+        <Typography variant="h1">{r.name}</Typography>
+        <Typography color="textSecondary">{r.chartKind === 'local' ? `Local chart ${r.chartPath ?? r.chart}` : `Chart ${r.chart}`}, listed in {r.file}</Typography>
+      </Box>
+      {r.notes.map((n) => <Alert severity="info" key={n}>{n}</Alert>)}
+      <Tabs value={tab} onChange={(_e, t) => setTab(t)} sx={{ borderBottom: 1, borderColor: 'divider' }}>
+        <Tab value="settings" label="Settings" /><Tab value="files" label="Files" />
+      </Tabs>
 
       {tab === 'files' && <FileBrowser {...ctx} files={view.files} initial={r.file} />}
 
-      {tab === 'settings' && <>
-        <div className="tools">
-          <input type="search" placeholder="Search settings" aria-label="Search settings" value={query} onChange={(e) => setQuery(e.target.value)} />
+      {tab === 'settings' && <Stack spacing={3} sx={{ maxWidth: 900 }}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+          <TextField type="search" placeholder="Search settings" value={query} onChange={(e) => setQuery(e.target.value)}
+            slotProps={{ htmlInput: { 'aria-label': 'Search settings' }, input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }} />
           {editable.length > 1 && (
-            <label>Save edits in
-              <select value={target} onChange={(e) => setTarget(e.target.value === 'auto' ? 'auto' : Number(e.target.value))}>
-                <option value="auto">wherever each setting is now</option>
-                {editable.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
-              </select>
-            </label>
+            <TextField select label="Save edits in" value={target} onChange={(e) => setTarget(e.target.value === 'auto' ? 'auto' : Number(e.target.value))}>
+              <MenuItem value="auto">Wherever each setting is now</MenuItem>
+              {editable.map((l) => <MenuItem key={l.id} value={l.id}>{l.label}</MenuItem>)}
+            </TextField>
           )}
-        </div>
-        {chosen && chosen.sharedWith.length > 0 && <p className="warn">{chosen.label} is also used by {chosen.sharedWith.join(', ')}. Edits there affect {chosen.sharedWith.length > 1 ? 'all of them' : 'both'}.</p>}
+        </Stack>
+        {chosen && chosen.sharedWith.length > 0 && <Alert severity="warning">{chosen.label} is also used by {chosen.sharedWith.join(', ')}. Edits there affect {chosen.sharedWith.length > 1 ? 'all of them' : 'both'}.</Alert>}
 
         {query ? (
-          <section className="fields">{hits.map((f) => <FieldRow key={f.path.join('.')} field={f} full {...actions} />)}{!hits.length && <p className="muted">No setting matches “{query}”.</p>}</section>
+          <Section>{hits.map((f) => <FieldRow key={f.path.join('.')} field={f} full {...actions} />)}{!hits.length && <Typography color="textSecondary">No setting matches “{query}”.</Typography>}</Section>
         ) : <>
-          {common.length > 0 && <section className="fields"><h2>Common settings</h2>{common.map((f) => <FieldRow key={f.path.join('.')} field={f} full {...actions} />)}</section>}
+          {common.length > 0 && <Section title="Common settings">{common.map((f) => <FieldRow key={f.path.join('.')} field={f} full {...actions} />)}</Section>}
 
-          <section className="fields">
-            <h2>About this service</h2>
-            <div className="field">
-              <div className="label"><label htmlFor="ns">Namespace</label><p>The area of the cluster it lives in. Changing it installs a second copy and leaves the old one behind.</p></div>
-              <div className="control"><TextInput id="ns" value={r.namespace} disabled={r.namespace.includes('{{')} commit={(v) => meta('namespace', v)} /></div>
-            </div>
-            {r.chartKind === 'remote' && <div className="field">
-              <div className="label"><label htmlFor="ver">Chart version</label><p>Version of the packaged setup, not of the app itself.</p></div>
-              <div className="control"><TextInput id="ver" value={r.version ?? ''} disabled={r.version?.includes('{{')} placeholder="latest" commit={(v) => meta('version', v)} /></div>
-            </div>}
-            <div className="field">
-              <div className="label"><label htmlFor="inst">Installed</label><p>When switched off, the next deployment uninstalls it from the cluster.{r.condition && ` It also depends on "${r.condition}".`}</p></div>
-              <div className="control">{typeof r.installed === 'boolean'
-                ? <input id="inst" type="checkbox" className="switch" checked={r.installed} onChange={(e) => meta('installed', e.target.checked)} />
-                : <code>{r.installed}</code>}</div>
-            </div>
-          </section>
+          <Section title="About this service">
+            <Row id="ns" label="Namespace" help="The area of the cluster it lives in. Changing it installs a second copy and leaves the old one behind.">
+              <TextInput id="ns" value={r.namespace} disabled={r.namespace.includes('{{')} commit={(v) => meta('namespace', v)} />
+            </Row>
+            {r.chartKind === 'remote' && <Row id="ver" label="Chart version" help="Version of the packaged setup, not of the app itself.">
+              <TextInput id="ver" value={r.version ?? ''} disabled={r.version?.includes('{{')} placeholder="latest" commit={(v) => meta('version', v)} />
+            </Row>}
+            <Row id="inst" label="Installed" help={`When switched off, the next deployment uninstalls it from the cluster.${r.condition ? ` It also depends on "${r.condition}".` : ''}`}>
+              {typeof r.installed === 'boolean' ? <Switch id="inst" checked={r.installed} onChange={(e) => meta('installed', e.target.checked)} /> : <code>{r.installed}</code>}
+            </Row>
+          </Section>
 
-          <section className="fields">
-            <h2>All settings</h2>
+          <Section title="All settings">
             {!view.hasDefaults && r.chartKind === 'remote' && (
-              <p>Only settings already changed for this service are listed. <button disabled={fetching} onClick={async () => { setFetching(true); await act(() => post('chart-defaults', { id: r.id, env })); setFetching(false); }}>{fetching ? 'Downloading…' : 'Load every setting from the chart'}</button></p>
+              <Alert severity="info" sx={{ mb: 1 }} action={<Button color="inherit" size="small" loading={fetching} onClick={async () => { setFetching(true); await act(() => post('chart-defaults', { id: r.id, env })); setFetching(false); }}>Load every setting from the chart</Button>}>
+                Only settings already changed for this service are listed.
+              </Alert>
             )}
             {fields.map((f) => <FieldRow key={f.key} field={f} {...actions} />)}
             <AddSetting path={[]} set={actions.set} />
-          </section>
+          </Section>
 
-          <section className="fields danger">
-            <h2>Remove from the project</h2>
-            <p>This deletes the entry from {r.file} and keeps its values files. It does not uninstall a service that is already running. To do that, switch off “Installed” and deploy first.</p>
-            <button onClick={async () => { if (confirm(`Remove ${r.name} from ${r.file}?`) && await act(() => post('release/remove', { id: r.id, env }), `${r.name} removed from the draft.`)) go({ at: 'home' }); }}>Remove {r.name}</button>
-          </section>
+          <Section title="Remove from the project">
+            <Typography sx={{ mb: 2 }}>This deletes the entry from {r.file} and keeps its values files. It does not uninstall a service that is already running. To do that, switch off “Installed” and deploy first.</Typography>
+            <Button color="error" variant="outlined" onClick={removeService}>Remove {r.name}</Button>
+          </Section>
         </>}
-      </>}
-    </>
+      </Stack>}
+    </Stack>
   );
 }

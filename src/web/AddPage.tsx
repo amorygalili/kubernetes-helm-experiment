@@ -1,6 +1,8 @@
+import { Alert, Autocomplete, Box, Button, Card, CardActionArea, CardContent, FormControlLabel, IconButton, MenuItem, Stack, Switch, TextField, Typography } from '@mui/material';
 import { useState } from 'react';
 import { post } from './api.ts';
 import type { Ctx } from './App.tsx';
+import { AddIcon, DeleteIcon, mono } from './theme.tsx';
 
 type Pair = { name: string; value: string };
 const CHOICES = [
@@ -26,10 +28,19 @@ export function AddPage({ project, act, go }: Ctx) {
     where: project.charts.length ? 'chart' : 'new', repo: project.repositories[0]?.name ?? '+new', accessMode: 'ReadWriteOnce', size: '1Gi', schedule: '0 3 * * *', storagePath: '/data',
   };
   const v = (k: string) => form[k] ?? defaults[k] ?? '';
-  const bind = (k: string) => ({ value: v(k), onChange: (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value }) });
-  const text = (k: string, label: string, help?: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <label className="ask">{label}{help && <small>{help}</small>}<input spellCheck={false} {...bind(k)} {...props} /></label>
+  const put = (k: string, value: string) => setForm((f) => ({ ...f, [k]: value }));
+  const bind = (k: string) => ({ value: v(k), onChange: (e: { target: { value: string } }) => put(k, e.target.value) });
+  const text = (k: string, label: string, helperText?: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => {
+    const { required, autoFocus, type, ...html } = props;
+    return <TextField label={label} helperText={helperText} required={required} autoFocus={autoFocus} type={type} slotProps={{ htmlInput: { spellCheck: false, ...html } }} {...bind(k)} />;
+  };
+  const suggest = (k: string, label: string, options: string[], helperText?: string, required?: boolean) => (
+    <Autocomplete freeSolo options={options} inputValue={v(k)} onInputChange={(_e, value) => put(k, value)} renderInput={(p) => <TextField {...p} label={label} helperText={helperText} required={required} />} />
   );
+  const pick = (k: string, label: string, options: [string, string][], helperText?: string) => (
+    <TextField select label={label} helperText={helperText} {...bind(k)}>{options.map(([value, shown]) => <MenuItem key={value} value={value}>{shown}</MenuItem>)}</TextField>
+  );
+  const same = (list: string[]) => list.map((x): [string, string] => [x, x]);
   const namespaces = [...new Set(project.releases.map((r) => r.namespace).filter((n) => n && !n.includes('{{')))];
 
   const submit = async (e: React.FormEvent) => {
@@ -50,30 +61,49 @@ export function AddPage({ project, act, go }: Ctx) {
   };
 
   if (!kind) {
-    return <><h1>What do you want to add?</h1><div className="choices">{CHOICES.filter(([k]) => k !== 'chart' || project.charts.length).map(([k, title, help]) => <button key={k} onClick={() => { setKind(k); setForm({}); setPairs([]); }}><b>{title}</b><span>{help}</span></button>)}</div></>;
+    return (
+      <Stack spacing={3} sx={{ maxWidth: 1000 }}>
+        <Typography variant="h1">What do you want to add?</Typography>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 2 }}>
+          {CHOICES.filter(([k]) => k !== 'chart' || project.charts.length).map(([k, title, help]) => (
+            <Card key={k} variant="outlined">
+              <CardActionArea sx={{ height: '100%' }} onClick={() => { setKind(k); setForm({}); setPairs([]); }}>
+                <CardContent sx={{ height: '100%' }}><Typography sx={{ fontWeight: 600 }}>{title}</Typography><Typography variant="body2" color="textSecondary">{help}</Typography></CardContent>
+              </CardActionArea>
+            </Card>
+          ))}
+        </Box>
+      </Stack>
+    );
   }
 
   const place = <>
-    {usable.length > 1 && <label className="ask">Helmfile<small>Which list the service is added to</small><select {...bind('helmfile')}>{usable.map((h) => <option key={h.path}>{h.path}</option>)}</select></label>}
-    {text('namespace', 'Namespace', 'The area of the cluster it lives in', { list: 'namespaces' })}
-    <datalist id="namespaces">{namespaces.map((n) => <option key={n} value={n} />)}</datalist>
+    {usable.length > 1 && pick('helmfile', 'Helmfile', same(usable.map((h) => h.path)), 'Which list the service is added to')}
+    {suggest('namespace', 'Namespace', namespaces, 'The area of the cluster it lives in')}
   </>;
   const pairEditor = (title: string, help: string, big?: boolean) => (
-    <fieldset><legend>{title}</legend><small>{help}</small>
-      {pairs.map((p, i) => <div className="row" key={i}>
-        <input aria-label="Name" placeholder="Name" value={p.name} onChange={(e) => setPairs(pairs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-        {big ? <textarea aria-label="Value" rows={2} placeholder="Value" value={p.value} onChange={(e) => setPairs(pairs.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} />
-          : <input aria-label="Value" placeholder="Value" value={p.value} onChange={(e) => setPairs(pairs.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} />}
-        <button type="button" className="quiet" onClick={() => setPairs(pairs.filter((_, j) => j !== i))}>Remove</button>
-      </div>)}
-      <button type="button" onClick={() => setPairs([...pairs, { name: '', value: '' }])}>Add entry</button>
-    </fieldset>
+    <Box role="group" aria-label={title}>
+      <Typography sx={{ fontWeight: 600 }}>{title}</Typography>
+      <Typography variant="body2" color="textSecondary">{help}</Typography>
+      {pairs.map((p, i) => {
+        const edit = (change: Partial<Pair>) => setPairs(pairs.map((x, j) => (j === i ? { ...x, ...change } : x)));
+        return (
+          <Stack direction="row" spacing={1} key={i} sx={{ mt: 1.5 }}>
+            <TextField label="Name" value={p.name} onChange={(e) => edit({ name: e.target.value })} />
+            <TextField label="Value" multiline={big} value={p.value} onChange={(e) => edit({ value: e.target.value })} />
+            <IconButton aria-label={`Remove entry ${i + 1}`} onClick={() => setPairs(pairs.filter((_, j) => j !== i))}><DeleteIcon fontSize="small" /></IconButton>
+          </Stack>
+        );
+      })}
+      <Button size="small" startIcon={<AddIcon />} sx={{ mt: 1 }} onClick={() => setPairs([...pairs, { name: '', value: '' }])}>Add entry</Button>
+    </Box>
   );
   const nameHelp = 'Lowercase letters, numbers and dashes';
+  const chartPicker = pick('chartPath', 'Chart', same(project.charts.map((c) => c.path)));
   return (
-    <form className="wizard" onSubmit={submit}>
-      <button type="button" className="link" onClick={() => setKind(undefined)}>Choose something else</button>
-      <h1>{CHOICES.find((c) => c[0] === kind)![1]}</h1>
+    <Stack component="form" spacing={2.5} sx={{ maxWidth: 560 }} onSubmit={submit}>
+      <Button sx={{ alignSelf: 'flex-start' }} onClick={() => setKind(undefined)}>Choose something else</Button>
+      <Typography variant="h1">{CHOICES.find((c) => c[0] === kind)![1]}</Typography>
       {kind !== 'custom' && text('name', 'Name', nameHelp, { required: true, autoFocus: true })}
 
       {kind === 'image' && <>
@@ -82,12 +112,12 @@ export function AddPage({ project, act, go }: Ctx) {
         {text('replicas', 'Number of copies', undefined, { type: 'number', min: 0, required: true })}
         {text('host', 'Web address (optional)', 'Fill in to make it reachable from outside, for example shop.example.com')}
         {pairEditor('Environment variables', 'Do not put passwords here. They would be readable in the files.')}
-        <label className="check"><input type="checkbox" className="switch" checked={!!form.storage} onChange={(e) => setForm({ ...form, storage: e.target.checked ? '1' : '' })} /> Keep files between restarts</label>
+        <FormControlLabel control={<Switch checked={!!form.storage} onChange={(e) => put('storage', e.target.checked ? '1' : '')} />} label="Keep files between restarts" />
         {form.storage && <>{text('size', 'Storage size')}{text('storagePath', 'Folder to keep', 'Path inside the container')}</>}
       </>}
-      {kind === 'chart' && <label className="ask">Chart<select {...bind('chartPath')}>{project.charts.map((c) => <option key={c.path}>{c.path}</option>)}</select></label>}
+      {kind === 'chart' && chartPicker}
       {kind === 'remote' && <>
-        <label className="ask">Repository<select {...bind('repo')}>{project.repositories.map((r) => <option key={r.name}>{r.name}</option>)}<option value="+new">Add a repository…</option></select></label>
+        {pick('repo', 'Repository', [...same(project.repositories.map((r) => r.name)), ['+new', 'Add a repository…']])}
         {v('repo') === '+new' && <>{text('repoName', 'Repository name', nameHelp, { required: true })}{text('repoUrl', 'Repository address', 'Starts with https:// or oci://', { required: true })}</>}
         {text('chart', 'Chart name', 'As shown in the repository, for example postgresql', { required: true })}
         {text('version', 'Chart version', 'Pinning a version avoids surprise upgrades', { required: true })}
@@ -98,20 +128,30 @@ export function AddPage({ project, act, go }: Ctx) {
         {text('schedule', 'Schedule', 'Minute, hour, day, month, weekday. "0 3 * * *" is every day at 03:00', { required: true })}
         {text('command', 'Command (optional)', 'Leave empty to use the image\'s own command')}
       </>}
-      {kind === 'PersistentVolumeClaim' && <>{text('size', 'Size', 'For example 5Gi', { required: true })}
-        <label className="ask">Who can use it<select {...bind('accessMode')}><option value="ReadWriteOnce">One machine at a time</option><option value="ReadWriteMany">Several machines at once (needs supporting storage)</option><option value="ReadOnlyMany">Several machines, reading only</option></select></label></>}
-      {kind === 'Ingress' && <>{text('host', 'Web address', 'For example shop.example.com', { required: true })}{text('service', 'Send traffic to service', undefined, { required: true, list: 'services' })}<datalist id="services">{project.releases.map((r) => <option key={r.id} value={r.name} />)}</datalist>{text('port', 'Service port', undefined, { type: 'number', required: true })}{text('tls', 'HTTPS certificate secret (optional)')}</>}
-      {kind === 'Service' && <>{text('selector', 'App name', 'Matches apps labelled app.kubernetes.io/name', { required: true })}{text('port', 'Port', undefined, { type: 'number', required: true })}{text('targetPort', 'Port on the app', undefined, { type: 'number', required: true })}</>}
-      {kind === 'custom' && <label className="ask">Kubernetes YAML<textarea rows={14} required spellCheck={false} {...bind('yaml')} /></label>}
+      {kind === 'PersistentVolumeClaim' && <>
+        {text('size', 'Size', 'For example 5Gi', { required: true })}
+        {pick('accessMode', 'Who can use it', [['ReadWriteOnce', 'One machine at a time'], ['ReadWriteMany', 'Several machines at once (needs supporting storage)'], ['ReadOnlyMany', 'Several machines, reading only']])}
+      </>}
+      {kind === 'Ingress' && <>
+        {text('host', 'Web address', 'For example shop.example.com', { required: true })}
+        {suggest('service', 'Send traffic to service', [...new Set(project.releases.map((r) => r.name))], undefined, true)}
+        {text('port', 'Service port', undefined, { type: 'number', required: true })}
+        {text('tls', 'HTTPS certificate secret (optional)')}
+      </>}
+      {kind === 'Service' && <>
+        {text('selector', 'App name', 'Matches apps labelled app.kubernetes.io/name', { required: true })}
+        {text('port', 'Port', undefined, { type: 'number', required: true })}
+        {text('targetPort', 'Port on the app', undefined, { type: 'number', required: true })}
+      </>}
+      {kind === 'custom' && <TextField label="Kubernetes YAML" multiline minRows={14} required slotProps={{ htmlInput: { spellCheck: false, style: { fontFamily: mono, fontSize: '.87rem' } } }} {...bind('yaml')} />}
 
       {isService ? place : <>
-        <label className="ask">Where should it live?<select {...bind('where')}>{project.charts.length > 0 && <option value="chart">With an existing local chart</option>}<option value="new">On its own, as a new entry in the helmfile</option></select></label>
+        {pick('where', 'Where should it live?', [...(project.charts.length ? [['chart', 'With an existing local chart'] as [string, string]] : []), ['new', 'On its own, as a new entry in the helmfile']])}
         {v('where') === 'chart'
-          ? <><label className="ask">Chart<select {...bind('chartPath')}>{project.charts.map((c) => <option key={c.path}>{c.path}</option>)}</select></label>
-            {project.releases.filter((r) => r.chartPath === v('chartPath')).length > 1 && <p className="warn">Several services use this chart, and each would try to create this resource. Add it on its own instead.</p>}</>
+          ? <>{chartPicker}{project.releases.filter((r) => r.chartPath === v('chartPath')).length > 1 && <Alert severity="warning">Several services use this chart, and each would try to create this resource. Add it on its own instead.</Alert>}</>
           : <>{text('bundle', 'Entry name', nameHelp, { required: true })}{place}</>}
       </>}
-      <button className="primary">Add to draft</button>
-    </form>
+      <Button type="submit" variant="contained" sx={{ alignSelf: 'flex-start' }}>Add to draft</Button>
+    </Stack>
   );
 }

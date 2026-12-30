@@ -1,3 +1,4 @@
+import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import { yaml } from '@codemirror/lang-yaml';
 import CodeMirror from '@uiw/react-codemirror';
 import { useEffect, useState } from 'react';
@@ -32,17 +33,19 @@ export function FileEditor({ path, act, buffers, setBuffer, embedded }: Ctx & { 
   }, 'Added to your draft.');
 
   return (
-    <div className="editor" onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); if (dirty && !stale) keep(); } }}>
-      {embedded ? <h2>{path}</h2> : <h1>{path}</h1>}
-      {message && <p className="warn">{message}</p>}
-      {stale && <p className="warn">This file was changed elsewhere, for example in the Settings form, after you started typing. Keeping your text will replace that change. Revert shows the latest version.</p>}
+    <Stack spacing={1.5} sx={{ minWidth: 0 }} onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); if (dirty && !stale) keep(); } }}>
+      <Typography variant={embedded ? 'h2' : 'h1'} sx={{ overflowWrap: 'anywhere' }}>{path}</Typography>
+      {message && <Alert severity="warning">{message}</Alert>}
+      {stale && <Alert severity="warning">This file was changed elsewhere, for example in the Settings form, after you started typing. Keeping your text will replace that change. Revert shows the latest version.</Alert>}
       {saved !== undefined && <>
-        <CodeMirror value={text} onChange={change} extensions={[yaml()]} theme={dark ? 'dark' : 'light'} minHeight="300px" maxHeight="65vh" />
-        <div className="tools">
-          <button className="primary" disabled={!dirty} onClick={keep}>Keep changes in draft</button>
-          {dirty && <button className="quiet" onClick={() => setBuffer(path, undefined)}>Revert</button>}
-        </div>
+        <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden', fontSize: '.87rem' }}>
+          <CodeMirror value={text} onChange={change} extensions={[yaml()]} theme={dark ? 'dark' : 'light'} minHeight="300px" maxHeight="65vh" />
+        </Box>
+        <Stack direction="row" spacing={1}>
+          <Button variant="contained" disabled={!dirty} onClick={keep}>Keep changes in draft</Button>
+          {dirty && <Button onClick={() => setBuffer(path, undefined)}>Revert</Button>}
+        </Stack>
       </>}
-    </div>
+    </Stack>
   );
 }

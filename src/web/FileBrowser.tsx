@@ -1,6 +1,9 @@
+import { Box, Chip, Paper } from '@mui/material';
+import { SimpleTreeView, TreeItem } from '@mui/x-tree-view';
 import { useState } from 'react';
 import type { Ctx } from './App.tsx';
 import { FileEditor } from './FileEditor.tsx';
+import { FileIcon, FolderIcon } from './theme.tsx';
 
 interface Folder { name: string; path: string; folders: Folder[]; files: string[] }
 
@@ -23,26 +26,33 @@ function toTree(files: string[]): Folder {
   return tidy(root);
 }
 
+const folderIds = (f: Folder): string[] => [...(f.path ? [`dir:${f.path}`] : []), ...f.folders.flatMap(folderIds)];
+
+const Label = ({ icon, text, edited }: { icon: React.ReactNode; text: string; edited?: boolean }) => (
+  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+    {icon}<Box component="span" sx={{ flex: 1, overflowWrap: 'anywhere' }}>{text}</Box>
+    {edited && <Chip size="small" color="warning" label="edited" title="Edited, not yet in your draft" />}
+  </Box>
+);
+
 export function FileBrowser({ files, initial, ...ctx }: Ctx & { files: string[]; initial: string }) {
   const [chosen, setChosen] = useState(initial);
   const open = files.includes(chosen) ? chosen : files[0];
+  const tree = toTree(files);
 
-  const contents = (f: Folder) => (
-    <ul>
-      {f.folders.map((d) => <li key={d.path}><details open><summary>{d.name}</summary>{contents(d)}</details></li>)}
-      {f.files.map((file) => (
-        <li key={file}>
-          <button className="item" aria-current={file === open ? 'true' : undefined} onClick={() => setChosen(file)}>
-            <span>{file.slice(file.lastIndexOf('/') + 1)}</span>{ctx.buffers[file] && <small title="Edited, not yet in your draft">edited</small>}
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
+  const contents = (f: Folder): React.ReactNode[] => [
+    ...f.folders.map((d) => <TreeItem key={d.path} itemId={`dir:${d.path}`} label={<Label icon={<FolderIcon fontSize="small" color="action" />} text={d.name} />}>{contents(d)}</TreeItem>),
+    ...f.files.map((file) => <TreeItem key={file} itemId={file} label={<Label icon={<FileIcon fontSize="small" color="action" />} text={file.slice(file.lastIndexOf('/') + 1)} edited={!!ctx.buffers[file]} />} />),
+  ];
   return (
-    <div className="browser">
-      <nav className="tree" aria-label="Files">{contents(toTree(files))}</nav>
+    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '280px minmax(0, 1fr)' }, gap: 3, alignItems: 'start' }}>
+      <Paper sx={{ p: 1 }}>
+        <SimpleTreeView aria-label="Files" defaultExpandedItems={folderIds(tree)} selectedItems={open ?? null}
+          onSelectedItemsChange={(_e, id) => { if (typeof id === 'string' && !id.startsWith('dir:')) setChosen(id); }}>
+          {contents(tree)}
+        </SimpleTreeView>
+      </Paper>
       {open && <FileEditor key={open} {...ctx} path={open} embedded />}
-    </div>
+    </Box>
   );
 }

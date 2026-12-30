@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { post } from './api.ts';
 import type { Field, ReleaseView } from './api.ts';
 import type { Ctx } from './App.tsx';
+import { FileBrowser } from './FileBrowser.tsx';
 import { AddSetting, FieldRow, humanize, TextInput } from './fields.tsx';
 import type { FieldActions } from './fields.tsx';
 
@@ -9,7 +10,8 @@ const COMMON = [/^replica(s|Count)$/i, /^image\.(repository|tag)$/i, /^image$/i,
 
 const leaves = (fields: Field[]): Field[] => fields.flatMap((f) => (f.children?.length ? leaves(f.children) : [f]));
 
-export function ServicePage({ view, env, act, go }: Ctx & { view: ReleaseView }) {
+export function ServicePage({ view, ...ctx }: Ctx & { view: ReleaseView }) {
+  const { env, act, go } = ctx;
   const { release: r, fields } = view;
   const [tab, setTab] = useState<'settings' | 'files'>('settings');
   const [query, setQuery] = useState('');
@@ -43,10 +45,7 @@ export function ServicePage({ view, env, act, go }: Ctx & { view: ReleaseView })
         <button role="tab" aria-selected={tab === 'files'} onClick={() => setTab('files')}>Files</button>
       </div>
 
-      {tab === 'files' && <>
-        <p>These files make up the service. Editing them directly gives full control, including templates.</p>
-        <ul className="files">{view.files.map((f) => <li key={f}><button className="link" onClick={() => go({ at: 'file', path: f })}>{f}</button></li>)}</ul>
-      </>}
+      {tab === 'files' && <FileBrowser {...ctx} files={view.files} initial={r.file} />}
 
       {tab === 'settings' && <>
         <div className="tools">

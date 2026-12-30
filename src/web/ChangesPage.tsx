@@ -3,7 +3,7 @@ import { get, post } from './api.ts';
 import type { ChangeView, CheckResult } from './api.ts';
 import type { Ctx } from './App.tsx';
 
-export function ChangesPage({ act, env, project, revision }: Ctx & { revision: number }) {
+export function ChangesPage({ act, env, project, revision, buffers, go }: Ctx & { revision: number }) {
   const [changes, setChanges] = useState<ChangeView[]>();
   const [results, setResults] = useState<CheckResult[]>();
   const [busy, setBusy] = useState(false);
@@ -19,6 +19,7 @@ export function ChangesPage({ act, env, project, revision }: Ctx & { revision: n
     <>
       <h1>Review changes</h1>
       <p className="lead">{changes.length ? 'Look over what will change, then save. Saving updates the files on this computer. Commit and deploy them the way your team normally does.' : 'There is nothing to save. You can still check that the project is valid.'}</p>
+      {Object.keys(buffers).map((f) => <p className="warn" key={f}>Your edits to {f} are not in the draft yet, so they will not be saved. <button className="link" onClick={() => go({ at: 'file', path: f })}>Open the file</button></p>)}
       <div className="tools">
         {changes.length > 0 && <button className="primary" onClick={() => act(() => post('save'), 'Saved.')}>Save {changes.length} file{changes.length > 1 ? 's' : ''}</button>}
         <button onClick={check} disabled={busy}>{busy ? 'Checking…' : `Check for mistakes in “${env}”`}</button>

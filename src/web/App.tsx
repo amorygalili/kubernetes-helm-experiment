@@ -4,6 +4,7 @@ import type { ProjectView, ReleaseView } from './api.ts';
 import { AddPage } from './AddPage.tsx';
 import { ChangesPage } from './ChangesPage.tsx';
 import { FileEditor } from './FileEditor.tsx';
+import type { Buffers } from './FileEditor.tsx';
 import { ServicePage } from './ServicePage.tsx';
 
 export type Page = { at: 'home' } | { at: 'service'; id: string } | { at: 'add' } | { at: 'changes' } | { at: 'file'; path: string };
@@ -13,6 +14,8 @@ export interface Ctx {
   go: (p: Page) => void;
   /** Run an edit, refresh everything, and report problems. Resolves to false on failure. */
   act: (fn: () => Promise<unknown>, done?: string) => Promise<boolean>;
+  buffers: Buffers;
+  setBuffer: (path: string, value: Buffers[string] | undefined) => void;
 }
 
 export function App() {
@@ -24,6 +27,8 @@ export function App() {
   const [query, setQuery] = useState('');
   const [revision, setRevision] = useState(0);
   const latest = useRef(0);
+  const [buffers, setBuffers] = useState<Buffers>({});
+  const setBuffer: Ctx['setBuffer'] = (path, value) => setBuffers(({ [path]: _old, ...rest }) => (value ? { ...rest, [path]: value } : rest));
 
   const refresh = useCallback(async () => {
     const turn = ++latest.current;
@@ -59,7 +64,7 @@ export function App() {
   const go = (p: Page) => { setNotice(undefined); setPage(p); };
 
   if (!project) return <p className="loading">{notice?.text ?? 'Reading the project…'}</p>;
-  const ctx: Ctx = { env, project, go, act };
+  const ctx: Ctx = { env, project, go, act, buffers, setBuffer };
   const shown = project.releases.filter((r) => `${r.name} ${r.namespace}`.toLowerCase().includes(query.toLowerCase()));
   const groups = [...new Set(shown.map((r) => r.namespace))].sort();
 

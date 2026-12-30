@@ -41,6 +41,11 @@ main > * { max-width: 860px; } main > * + * { margin-top: 1rem; }
 .tools { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: center; } .tools input[type=search] { width: 240px; }
 .tools label { display: flex; align-items: center; gap: .5rem; white-space: nowrap; color: var(--soft); } .tools select { color: var(--ink); }
 
+main > .browser { max-width: none; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.tree { background: var(--side); border-radius: 6px; padding: .5rem; } .tree ul { list-style: none; } .tree details ul { padding-left: .9rem; }
+.tree summary { padding: .3rem .4rem; cursor: pointer; color: var(--soft); overflow-wrap: anywhere; } .tree .item { padding: .3rem .5rem; gap: .5rem; }
+.editor { min-width: 0; display: grid; gap: .75rem; } .editor h2 { overflow-wrap: anywhere; }
+
 .fields { padding-top: 1rem; } .fields > h2 { font-size: 1.15rem; padding-bottom: .4rem; }
 .field { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .3rem 2rem; padding: .75rem 0; border-top: 1px solid var(--line); }
 .label p, .origin { color: var(--soft); font-size: .87rem; overflow-wrap: anywhere; } .origin { margin-top: .25rem; } .origin b { color: var(--ink); font-weight: 600; }
@@ -63,5 +68,5 @@ pre { margin: 0; overflow-x: auto; font: .85rem/1.55 ui-monospace, Consolas, mon
 .notice { position: fixed; bottom: 1.25rem; left: 50%; translate: -50%; background: light-dark(#1b2422, #e4e9e7); color: light-dark(#fff, #16191a); border-radius: 8px; padding: .6rem .6rem .6rem 1.1rem; display: flex; gap: .75rem; align-items: center; max-width: min(640px, 92vw); z-index: 5; }
 .notice button { background: none; border: 0; padding: 0 .5rem; } .notice.bad { background: light-dark(#8f231b, #ffb3aa); }
 @media (max-width: 720px) {
-  .app { grid-template: auto auto auto / 1fr; height: auto; } .field { grid-template-columns: 1fr; } .top { flex-wrap: wrap; } .side { max-height: 40vh; }
+  .app { grid-template: auto auto auto / 1fr; height: auto; } main > .browser { grid-template-columns: 1fr; } .field { grid-template-columns: 1fr; } .top { flex-wrap: wrap; } .side { max-height: 40vh; }
 }

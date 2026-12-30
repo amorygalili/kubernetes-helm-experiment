@@ -31,6 +31,12 @@ test('reads releases, environments and layered settings', () => {
   assert.equal(at(f, 'replicaCount').description, 'How many copies of the website run at once');
   assert.match(at(f, 'ingress', 'host').locked!, /template/);
   assert.equal(at(f, 'image', 'pullPolicy').source, -1);
+  // Line numbers point at the key, in whichever file wins.
+  assert.deepEqual(at(f, 'replicaCount').at, { file: 'values/web/production.yaml', line: 1 });
+  assert.deepEqual(at(f, 'image', 'tag').at, { file: 'values/web/common.yaml', line: 4 });
+  assert.deepEqual(at(f, 'env').at, { file: 'values/web/common.yaml', line: 6 });
+  assert.deepEqual(at(f, 'ingress', 'host').at, { file: 'helmfile.yaml.gotmpl', line: 26 });
+  assert.deepEqual(at(f, 'image', 'pullPolicy').at, { file: 'charts/web/values.yaml', line: 9 });
   assert.deepEqual(rel(hp, 'web').layers[0].sharedWith, ['web-canary']);
 });
 
@@ -87,9 +93,12 @@ test('adds services and resources that helm accepts', async () => {
   assert.match(text, /name: api\n    namespace: shop\n    chart: .\/charts\/simple-app\n    values:\n      - .\/values\/api.yaml\n/);
   assert.ok(text.indexOf('{{- end }}') < text.indexOf('name: api'));
   if ((await availableTools()).helm) {
-    const results = await Promise.all(['default', 'production'].map((e) => check(hp, e)));
-    for (const r of results.flat()) assert.ok(r.ok, `${r.name}: ${r.detail}`);
-    assert.ok(results.flat().length);
+    // One at a time: parallel runs collide in helm's shared download cache.
+    for (const env of ['default', 'production']) {
+      const results = await check(hp, env);
+      assert.ok(results.length);
+      for (const r of results) assert.ok(r.ok, `${r.name}: ${r.detail}`);
+    }
   }
 });
 

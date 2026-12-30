@@ -20,6 +20,7 @@ export function ServicePage({ view, ...ctx }: Ctx & { view: ReleaseView }) {
   const { env, act, go, confirm } = ctx;
   const { release: r, fields } = view;
   const [tab, setTab] = useState<'settings' | 'files'>('settings');
+  const [jump, setJump] = useState<{ file: string; line: number }>();
   const [query, setQuery] = useState('');
   const [target, setTarget] = useState<'auto' | number>('auto');
   const [fetching, setFetching] = useState(false);
@@ -30,6 +31,7 @@ export function ServicePage({ view, ...ctx }: Ctx & { view: ReleaseView }) {
     remove: (path) => send({ path, remove: true }),
     reset: (path) => send({ path, reset: true }),
     sourceName: (i) => (i < 0 ? 'chart default' : r.layers[i]?.label ?? ''),
+    open: (at) => { setJump(at); setTab('files'); window.scrollTo(0, 0); },
     sharedWith: (i) => r.layers[i]?.sharedWith ?? [],
   };
   const all = leaves(fields);
@@ -51,11 +53,11 @@ export function ServicePage({ view, ...ctx }: Ctx & { view: ReleaseView }) {
         <Typography color="textSecondary">{r.chartKind === 'local' ? `Local chart ${r.chartPath ?? r.chart}` : `Chart ${r.chart}`}, listed in {r.file}</Typography>
       </Box>
       {r.notes.map((n) => <Alert severity="info" key={n}>{n}</Alert>)}
-      <Tabs value={tab} onChange={(_e, t) => setTab(t)} sx={{ borderBottom: 1, borderColor: 'divider' }}>
+      <Tabs value={tab} onChange={(_e, t) => { setJump(undefined); setTab(t); }} sx={{ borderBottom: 1, borderColor: 'divider' }}>
         <Tab value="settings" label="Settings" /><Tab value="files" label="Files" />
       </Tabs>
 
-      {tab === 'files' && <FileBrowser {...ctx} files={view.files} initial={r.file} />}
+      {tab === 'files' && <FileBrowser {...ctx} files={view.files} initial={jump ?? { file: r.file }} />}
 
       {tab === 'settings' && <Stack spacing={3} sx={{ maxWidth: 900 }}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>

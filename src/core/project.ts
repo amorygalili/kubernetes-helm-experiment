@@ -50,6 +50,8 @@ export interface Field {
   options?: Json[];
   /** Layer the effective value comes from; -1 is the chart's defaults. */
   source: number;
+  /** Where the effective value is written, with a 1-based line. Absent if that is not a project file. */
+  at?: { file: string; line: number };
   locked?: string;
   children?: Field[];
 }
@@ -323,7 +325,7 @@ export class HelmProject {
     let schema: Json;
     try { schema = r.chartPath && JSON.parse(this.ws.read(`${r.chartPath}/values.schema.json`) ?? 'null'); } catch { /* unreadable schema: just no hints */ }
 
-    interface Src { layer: number; p: Parsed; node: any; doc: number }
+    interface Src { layer: number; p: Parsed; node: any; doc: number; key?: any }
     const sources: Src[] = [];
     if (defaults) { const p = parse(defaults); sources.push({ layer: -1, p, node: p.docs[0]?.contents, doc: 0 }); }
     for (const l of r.layers) {
@@ -337,7 +339,7 @@ export class HelmProject {
     const entries = (s: Src): [string, Src][] => {
       const out: [string, Src][] = [];
       for (const pair of s.node.items as any[]) {
-        const child = deref({ ...s, node: pair.value });
+        const child = deref({ ...s, node: pair.value, key: pair.key });
         if (keyText(pair.key) === '<<') { if (isMap(child.node)) out.unshift(...entries(child)); }
         else out.push([decodeKey(s.p, pair.key), child]);
       }
@@ -346,8 +348,10 @@ export class HelmProject {
 
     const build = (path: string[], srcs: Src[], sub: Json): Field => {
       const top = srcs.at(-1)!;
-      const base = { path, key: path.at(-1) ?? '', description: help.get(path.join('\0')) ?? sub?.description, source: top.layer };
       const pinned = r.setPaths.some((s) => s.join('\0') === path.join('\0')) ? 'Fixed by a "set" entry in the helmfile.' : undefined;
+      const file = top.layer >= 0 ? r.layers[top.layer].file : r.chartPath && `${r.chartPath}/values.yaml`;
+      const at = file && top.key?.range && !pinned ? { file, line: top.p.source.slice(0, top.key.range[0]).split('\n').length } : undefined;
+      const base = { path, key: path.at(-1) ?? '', description: help.get(path.join('\0')) ?? sub?.description, source: top.layer, at };
       const valueOf = (s: Src) => toValue(s.p, s.node, s.p.docs[s.doc]);
       if (isMap(top.node)) {
         let from = srcs.length - 1;

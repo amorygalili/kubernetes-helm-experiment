@@ -10,6 +10,7 @@ export interface FieldActions {
   remove: (path: Path) => Promise<boolean>;
   reset: (path: Path) => Promise<boolean>;
   sourceName: (layer: number) => string;
+  open: (at: { file: string; line: number }) => void;
   sharedWith: (layer: number) => string[];
 }
 
@@ -88,13 +89,16 @@ export function FieldRow({ field: f, full, ...a }: { field: Field; full?: boolea
     );
   }
   const shared = a.sharedWith(f.source);
+  const place = (text: string) => (f.at
+    ? <Link component="button" type="button" variant="body2" title={`Open ${f.at.file} at line ${f.at.line}`} sx={{ verticalAlign: 'baseline', textAlign: 'left' }} onClick={() => a.open(f.at!)}>{text}</Link>
+    : text);
   return (
     <Row id={id} label={name} help={f.description}>
       {f.kind === 'list'
         ? <ListEditor field={f} {...a} />
         : <Scalar id={id} name={name} value={f.value} options={f.options} disabled={!!f.locked} commit={(v) => a.set(f.path, v)} />}
       <Typography variant="body2" color="textSecondary" component="div" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>
-        {f.locked ?? (f.source < 0 ? 'Chart default' : <>Set in {a.sourceName(f.source)}{shared.length > 0 && <>, <b>shared with {shared.join(', ')}</b></>}</>)}
+        {f.locked ? <>{f.locked} {f.at && place('Show in file')}</> : (f.source < 0 ? place('Chart default') : <>Set in {place(a.sourceName(f.source))}{shared.length > 0 && <>, <b>shared with {shared.join(', ')}</b></>}</>)}
         {f.source >= 0 && !f.locked && <> <Link component="button" type="button" variant="body2" sx={{ verticalAlign: 'baseline' }} onClick={() => a.reset(f.path)}>Undo override</Link>{f.defaultValue !== undefined && f.kind === 'scalar' && ` (default: ${f.defaultValue === '' ? 'empty' : f.defaultValue})`}</>}
       </Typography>
     </Row>

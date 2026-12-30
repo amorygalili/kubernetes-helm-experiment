@@ -35,9 +35,9 @@ const Label = ({ icon, text, edited }: { icon: React.ReactNode; text: string; ed
   </Box>
 );
 
-export function FileBrowser({ files, initial, ...ctx }: Ctx & { files: string[]; initial: string }) {
+export function FileBrowser({ files, initial, ...ctx }: Ctx & { files: string[]; initial: { file: string; line?: number } }) {
   const [chosen, setChosen] = useState(initial);
-  const open = files.includes(chosen) ? chosen : files[0];
+  const open = files.includes(chosen.file) ? chosen.file : files[0];
   const tree = toTree(files);
 
   const contents = (f: Folder): React.ReactNode[] => [
@@ -48,11 +48,11 @@ export function FileBrowser({ files, initial, ...ctx }: Ctx & { files: string[];
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '280px minmax(0, 1fr)' }, gap: 3, alignItems: 'start' }}>
       <Paper sx={{ p: 1 }}>
         <SimpleTreeView aria-label="Files" defaultExpandedItems={folderIds(tree)} selectedItems={open ?? null}
-          onSelectedItemsChange={(_e, id) => { if (typeof id === 'string' && !id.startsWith('dir:')) setChosen(id); }}>
+          onSelectedItemsChange={(_e, id) => { if (typeof id === 'string' && !id.startsWith('dir:')) setChosen({ file: id }); }}>
           {contents(tree)}
         </SimpleTreeView>
       </Paper>
-      {open && <FileEditor key={open} {...ctx} path={open} embedded />}
+      {open && <FileEditor key={open} {...ctx} path={open} line={chosen.line} embedded />}
     </Box>
   );
 }
